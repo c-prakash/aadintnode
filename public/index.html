@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Azure AD Protected App</title>
+  <style>
+    /* ------------------------------------------------------------------ */
+    /* Reset / base                                                          */
+    /* ------------------------------------------------------------------ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --brand:   #0078d4;   /* Microsoft blue */
+      --danger:  #d13438;
+      --success: #107c10;
+      --bg:      #f3f2f1;
+      --card-bg: #ffffff;
+      --text:    #323130;
+      --muted:   #605e5c;
+      --border:  #edebe9;
+      --radius:  8px;
+      --shadow:  0 2px 12px rgba(0,0,0,.08);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Navigation                                                           */
+    /* ------------------------------------------------------------------ */
+    nav {
+      background: var(--brand);
+      color: #fff;
+      padding: 0 24px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    nav .brand {
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: .3px;
+    }
+    nav button {
+      background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.4);
+      color: #fff;
+      padding: 5px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: .85rem;
+      transition: background .15s;
+    }
+    nav button:hover { background: rgba(255,255,255,.25); }
+
+    /* ------------------------------------------------------------------ */
+    /* Main layout                                                          */
+    /* ------------------------------------------------------------------ */
+    main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 16px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 40px;
+      width: 100%;
+      max-width: 480px;
+      text-align: center;
+    }
+
+    .card .icon {
+      font-size: 3rem;
+      margin-bottom: 16px;
+      display: block;
+    }
+
+    .card h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: .93rem;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Buttons                                                              */
+    /* ------------------------------------------------------------------ */
+    .btn {
+      display: inline-block;
+      padding: 10px 28px;
+      border-radius: 4px;
+      font-size: .93rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      border: none;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary  { background: var(--brand);   color: #fff; }
+    .btn-danger   { background: var(--danger);  color: #fff; }
+    .btn-outline  { background: transparent; border: 1.5px solid var(--brand); color: var(--brand); }
+    .btn:hover    { opacity: .88; }
+
+    /* ------------------------------------------------------------------ */
+    /* Profile card (shown when authenticated + authorised)                */
+    /* ------------------------------------------------------------------ */
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      text-align: left;
+      margin: 20px 0 28px;
+    }
+    .profile-grid .field label {
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 2px;
+    }
+    .profile-grid .field span {
+      font-size: .92rem;
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .badge {
+      display: inline-block;
+      background: #dff6dd;
+      color: var(--success);
+      font-size: .75rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+      border: 1px solid #c3e6c3;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Spinner                                                              */
+    /* ------------------------------------------------------------------ */
+    .spinner-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+    .spinner {
+      width: 40px; height: 40px;
+      border: 4px solid var(--border);
+      border-top-color: var(--brand);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ------------------------------------------------------------------ */
+    /* Error banner (query-string errors from server redirects)            */
+    /* ------------------------------------------------------------------ */
+    .error-banner {
+      background: #fde7e9;
+      border: 1px solid #f1707a;
+      color: var(--danger);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      font-size: .88rem;
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Views — only one is visible at a time                               */
+    /* ------------------------------------------------------------------ */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ------------------------------------------------------------------ */
+    /* Footer                                                              */
+    /* ------------------------------------------------------------------ */
+    footer {
+      text-align: center;
+      padding: 16px;
+      font-size: .78rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+
+<!-- Navigation bar -->
+<nav>
+  <span class="brand">&#128274; Azure AD Protected App</span>
+  <button id="nav-logout-btn" style="display:none" onclick="logout()">Sign out</button>
+</nav>
+
+<main>
+  <div class="card">
+
+    <!-- Error banner (populated from ?error= query param) -->
+    <div class="error-banner" id="error-banner"></div>
+
+    <!-- View: Loading -->
+    <div class="view active" id="view-loading">
+      <div class="spinner-wrap">
+        <div class="spinner"></div>
+        <p style="margin:0">Checking session&hellip;</p>
+      </div>
+    </div>
+
+    <!-- View: Not logged in -->
+    <div class="view" id="view-login">
+      <span class="icon">&#128274;</span>
+      <h1>Sign in required</h1>
+      <p>This application is protected. Please sign in with your Microsoft account to continue.</p>
+      <a class="btn btn-primary" href="/auth/login">Sign in with Microsoft</a>
+    </div>
+
+    <!-- View: Logged in but not in required group -->
+    <div class="view" id="view-denied">
+      <span class="icon">&#128683;</span>
+      <h1>Access denied</h1>
+      <p>
+        Your account was authenticated successfully, but you are not a member of
+        the required Azure AD group for this application.
+      </p>
+      <p>Please contact your administrator if you believe this is an error.</p>
+      <hr class="divider" />
+      <a class="btn btn-outline" href="/auth/logout">Sign out</a>
+    </div>
+
+    <!-- View: Authenticated + authorised (home page) -->
+    <div class="view" id="view-home">
+      <span class="icon">&#9989;</span>
+      <h1>Welcome!</h1>
+      <span class="badge">&#10003; Group membership verified</span>
+      <div class="profile-grid" id="profile-grid">
+        <!-- Populated dynamically -->
+      </div>
+      <button class="btn btn-danger" onclick="logout()">Sign out</button>
+    </div>
+
+  </div>
+</main>
+
+<footer>Secured with Azure Active Directory &mdash; tokens never leave the server.</footer>
+
+<script>
+  'use strict';
+
+  // ------------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------------
+
+  function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function showError(msg) {
+    const banner = document.getElementById('error-banner');
+    banner.textContent = msg;
+    banner.style.display = 'block';
+  }
+
+  function field(label, value) {
+    if (!value) return '';
+    return `<div class="field"><label>${label}</label><span>${escHtml(value)}</span></div>`;
+  }
+
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ------------------------------------------------------------------
+  // Display any server-side redirect error passed as ?error=
+  // ------------------------------------------------------------------
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('error')) {
+    showError(decodeURIComponent(params.get('error')));
+    // Clean the URL without reloading
+    history.replaceState({}, '', window.location.pathname);
+  }
+
+  // ------------------------------------------------------------------
+  // Bootstrap: ask the server about the current session.
+  // No tokens or secrets are sent to or stored in the browser.
+  // ------------------------------------------------------------------
+  async function init() {
+    try {
+      const res = await fetch('/api/session', { credentials: 'same-origin' });
+      const data = await res.json();
+
+      if (!data.authenticated) {
+        showView('view-login');
+        return;
+      }
+
+      if (!data.authorized) {
+        showView('view-denied');
+        return;
+      }
+
+      // User is authenticated and authorised — render profile
+      const u = data.user;
+      document.getElementById('profile-grid').innerHTML =
+        field('Name',       u.name)       +
+        field('Email',      u.email)      +
+        field('Username',   u.username)   +
+        field('Job title',  u.jobTitle)   +
+        field('Department', u.department);
+
+      document.getElementById('nav-logout-btn').style.display = 'inline-block';
+      showView('view-home');
+    } catch (err) {
+      console.error('Session check failed:', err);
+      showError('Unable to reach the server. Please refresh.');
+      showView('view-login');
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Logout — hits the server endpoint which clears the session and
+  // redirects to Azure AD's logout page.
+  // ------------------------------------------------------------------
+  function logout() {
+    window.location.href = '/auth/logout';
+  }
+
+  // Kick off
+  init();
+</script>
+
+</body>
+</html>
